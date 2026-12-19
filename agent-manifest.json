@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "protocol": "open-agentic-web/v1",
+  "note": "Local agents and page-local actions only.",
+  "llm_router": {
+    "base_url": "./api/demo/v1",
+    "mock": true,
+    "byok_router": "https://api.groq.com/openai/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "open-agentic-web-agent-mcp/v1",
+    "network": "voltagent",
+    "front_man": "voltagent_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#2563eb"
+  },
+  "linking": {
+    "protocol": "open-agentic-web-link/v1",
+    "exports": [
+      {
+        "network": "voltagent",
+        "front_man": "voltagent_assistant",
+        "aliases": [
+          "voltagent",
+          "voltagent_assistant",
+          "voltagent.network"
+        ],
+        "url": "voltagent"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "networks": [
+    {
+      "name": "voltagent",
+      "hocon": "./voltagent.network.json",
+      "front_man": "voltagent_assistant",
+      "sample_queries": [
+        "Calculate continuous current, 1.25x breaker target, and minimum conductor ampacity for a load",
+        "Search hardware catalog items by category or maximum price",
+        "Review the current BOM summary or add/swap a component",
+        "Explain unsupported actions or out-of-scope requests clearly"
+      ]
+    }
+  ],
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": true,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "calculate_protection",
+      "search_catalog",
+      "get_bom_summary",
+      "add_to_bom",
+      "swap_bom_item"
+    ]
+  }
+}

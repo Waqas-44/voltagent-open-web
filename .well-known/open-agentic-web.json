@@ -1,0 +1,19 @@
+{
+  "protocol": "open-agentic-web-link/v1",
+  "exports": [
+    {
+      "network": "voltagent",
+      "front_man": "voltagent_assistant",
+      "aliases": [
+        "voltagent",
+        "voltagent_assistant",
+        "voltagent.network"
+      ],
+      "url": "voltagent"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Estimate DC and AC protection ratings, compare catalog parts and build a bill of materials with VoltAgent.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='85' font-size='85'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
+  <title>VoltAgent &mdash; Microgrid Protection &amp; BOM Negotiator</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>VoltAgent</h1>
+      <p class="subtitle">Open Agentic Web Platform for Protection Sizing &amp; BOM Negotiation</p>
+    </div>
+    <div class="api-bar">
+      <label for="provider">Provider</label>
+      <select id="provider">
+        <option>Groq</option><option>Otari</option><option>OpenAI</option>
+        <option value="Custom">Custom OpenAI-compatible</option>
+      </select>
+      <label for="apiUrl">Endpoint:</label>
+      <input id="apiUrl" type="text" value="https://api.groq.com/openai/v1/chat/completions" />
+      <label for="modelName">Model:</label>
+      <input id="modelName" type="text" value="openai/gpt-oss-120b" />
+      <label for="apiKey">API Key:</label>
+      <input id="apiKey" type="password" autocomplete="off" placeholder="Optional key" />
+      <button id="saveConfigBtn" class="primary-btn" type="button">Save</button>
+      <button type="button" class="secondary-btn" id="clearKey">Clear Key</button>
+    </div>
+    <small class="key-note"><span id="configStatus" role="status">No key needed for the scripted demo.</span> Keys stay in this tab until cleared or reloaded. <a href="#privacy-policy" class="policy-link">Privacy Policy</a></small>
+  </header>
+
+  <main class="grid-layout">
+    <section class="card demos" aria-label="Judge demos">
+      <div><strong>Try a scenario</strong><small>Local demos replace the current BOM. No key needed.</small></div>
+      <button type="button" data-demo="solar">Solar DC System</button>
+      <button type="button" data-demo="motor">Industrial Motor</button>
+      <button type="button" data-demo="tight">Tight Budget</button>
+      <button type="button" data-demo="claim">Catch AI Mistake</button>
+      <button type="button" data-demo="mismatch">Incompatible BOM</button>
+    </section>
+    <!-- Row 1 Left: Calculator + Calculation Breakdown side-by-side -->
+    <section class="card card-calc">
+      <h2>1. Load &amp; Protection Calculator</h2>
+      <div class="calc-split">
+        <div class="calc-controls-col">
+          <div class="form-grid">
+            <label>Supply
+              <select id="supply">
+                <option value="DC">DC</option>
+                <option value="1P">Single-Phase AC</option>
+                <option value="3P">Three-Phase AC</option>
+              </select>
+            </label>
+            <label>Power factor<input id="pf" type="number" min="0.01" max="1" step="0.01" value="0.9" disabled /></label>
+            <label>Load Power (kW)<input id="loadKw" type="number" step="0.1" value="5" /></label>
+            <label><span id="voltageLabel">Voltage (V)</span><input id="busVolt" type="number" step="1" value="48" /></label>
+            <label>Ambient Temp (&deg;C)<input id="ambientTemp" type="number" step="1" value="40" /></label>
+            <label>Target Budget ($)<input id="budgetUsd" type="number" min="0" step="0.01" value="800" /></label>
+          </div>
+          <button id="calcBtn" type="button" class="primary-btn">Calculate Protection</button>
+          <p id="calcError" role="alert"></p>
+
+          <div id="sizing" hidden>
+            <span class="pill">Calculation verified by deterministic math</span>
+            <div class="metrics">
+              <div><span>Continuous Current</span><strong id="outCurrent">&mdash;</strong></div>
+              <div><span>Derated target</span><strong id="outBreaker">&mdash;</strong></div>
+              <div><span>Conductor</span><strong id="outCable">&mdash;</strong></div>
+              <div><span>Breaker margin</span><strong id="outSafety">Pending selection</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="breakdownPanel" class="calc-breakdown-col">
+          <h3>Calculation Breakdown</h3>
+          <p class="note-box" id="phaseHint" hidden>Large single-phase load. Consider three-phase supply.</p>
+          <ol id="steps"></ol>
+          <p class="note-box" id="disclaimer">Simplified model for education and early design. It uses a 1.25x continuous-load margin and a simplified temperature derating, not code tables. Have a licensed engineer verify before installation.</p>
+          <div class="verify-actions">
+            <button id="verifyBtn" disabled class="secondary-btn" type="button">Verify Last Claim</button>
+            <button id="testBtn" class="secondary-btn" type="button">Test Hallucination Catch</button>
+            <span id="correctedBadge" hidden>Corrected by verifier</span>
+          </div>
+          <p id="verdict" role="status"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Row 1 Right: Negotiated BOM -->
+    <section class="card card-bom">
+      <div class="card-header-row">
+        <h2>3. Negotiated BOM</h2>
+        <div class="header-actions">
+          <button id="sampleBtn" type="button" class="primary-btn">Load sample BOM</button>
+          <button type="button" class="secondary-btn" id="tightBtn">Try a tight budget</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <label><input type="checkbox" id="pkr"> Show PKR</label>
+        <label>PKR per USD (illustrative)<input id="rate" type="number" min="0.01" step="any" value="280" disabled></label>
+      </div>
+      <div class="toolbar">
+        <button class="secondary-btn" id="csvBtn" type="button">Export CSV</button>
+        <button class="secondary-btn" id="printBtn" type="button">Print</button>
+        <button id="exportBomBtn" type="button" class="secondary-btn">Export JSON</button>
+      </div>
+      <div class="table-scroll">
+        <table class="bom-table">
+          <thead>
+            <tr><th>Part</th><th>Rating</th><th>Qty</th><th>Price</th><th aria-label="Remove"></th></tr>
+          </thead>
+          <tbody id="bomBody"></tbody>
+        </table>
+      </div>
+      <div class="bom-summary">
+        <div><span>BOM Total</span><strong id="bomTotal">$0.00</strong></div>
+        <div><span>Budget Status</span><strong id="budgetStatus" class="status-bad">Budget cannot be evaluated: BOM incomplete (missing: breaker, busbar)</strong></div>
+      </div>
+      <p id="negotiationNote" class="note-box">Agents check current ratings, stock, and budget trade-offs.</p>
+    </section>
+
+    <!-- Row 2 Full Width: Agent Console & Trace -->
+    <section class="card card-agent">
+      <div class="agent-grid-inner">
+        <div class="agent-chat-col">
+          <h2>4. VoltAgent Network Console</h2>
+          <div class="agent-pills">
+            <span class="pill" id="mode" role="status">Local calculator only</span>
+            <span class="pill" id="agentName">No model running</span>
+          </div>
+          <small>Local steps: circuit_guard calculates ratings and bom_negotiator compares mock quotes.</small>
+          <div id="chatLog" class="chat-log">
+            <div class="msg agent"><strong>volt_concierge:</strong> Try <em>"Size a 5 kW, 48V solar protection panel under $<span id="demoBudget">800</span> and build the BOM"</em>.</div>
+          </div>
+          <div class="chat-input-row">
+            <input id="promptInput" type="text" placeholder="Describe system & budget..." />
+            <button id="sendBtn" type="button" class="primary-btn">Run Agents</button>
+            <button id="clearChatBtn" type="button" class="secondary-btn">Clear chat</button>
+          </div>
+        </div>
+
+        <div class="agent-trace-col">
+          <h3>Agent trace</h3>
+          <div id="runSummary" aria-live="polite"></div>
+          <ol id="trace" aria-live="polite"></ol>
+          <div class="bridge-box">
+            <h3>Cross-Site Agent Bridge Test</h3>
+            <p>Simulates an external solar planner site calling VoltAgent.</p>
+            <button id="partnerCallBtn" type="button" class="secondary-btn">Simulated external call (local, no network)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Row 3 Full Width: Vertical Hardware Catalog -->
+    <section class="card card-catalog">
+      <div class="card-header-row">
+        <h2>2. Hardware Catalog</h2>
+        <label class="inline-check"><input type="checkbox" id="showAllParts"> Show all parts</label>
+      </div>
+      <div id="catalogList" class="catalog-list"></div>
+    </section>
+
+    <!-- Row 4 Full Width: Privacy Policy -->
+    <section id="privacy-policy" class="card card-policy" aria-label="Privacy Policy">
+      <h2>Privacy Policy</h2>
+      <p class="policy-meta"><strong>Last updated:</strong> December 19, 2026</p>
+      <div class="policy-grid">
+        <div>
+          <h3>1. API keys</h3>
+          <p>Save applies settings in memory for this tab. Reloading, clearing the key or changing the provider or endpoint removes it. Choose only trusted HTTPS endpoints. Keys go directly to the selected provider.</p>
+        </div>
+        <div>
+          <h3>2. Requests and demo data</h3>
+          <p>Live mode sends prompts, network instructions, tool definitions and tool results to your provider. The no-key demo uses this site's scripted endpoint when available or runs in the browser. The calculator and simulated peer run locally. Avoid sensitive data.</p>
+        </div>
+        <div>
+          <h3>3. No Tracking or Ads</h3>
+          <p>VoltAgent does not use advertising trackers, cross-site ad cookies, or third-party analytics scripts.</p>
+        </div>
+        <div>
+          <h3>4. Illustrative Data Disclaimer</h3>
+          <p>All catalog prices, supplier quotes, stock quantities, and simplified protection calculations are illustrative for educational and hackathon demonstration purposes. Verify final designs with a licensed electrical engineer.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="calc-core.js"></script>
+  <script src="script.js"></script>
+  <script type="module" src="site-actions.js"></script>
+</body>
+</html>

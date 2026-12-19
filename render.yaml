@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: voltagent-open-web
+    runtime: node
+    buildCommand: node --check server.mjs
+    startCommand: node server.mjs
+    healthCheckPath: /agent-manifest.json
+    autoDeployTrigger: "off"
+    envVars:
+      - key: HOST
+        value: "0.0.0.0"
+      - key: NODE_VERSION
+        value: "24"

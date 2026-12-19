@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "voltagent"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}
