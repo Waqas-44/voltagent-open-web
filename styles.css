@@ -194,3 +194,6 @@ li::marker { color: var(--accent); }
 .msg { overflow-wrap: anywhere; }
 @media (max-width: 540px) { .demos button { flex: 1 1 45%; } }
 @media print { .demos { display: none; } }
+
+#supplierResult { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.6; }
+#useSupplier[hidden] { display:none; }

@@ -9,7 +9,7 @@ const endpoint = new URL(manifest.llm_router.base_url, "http://localhost/").path
 const types = { js: "text/javascript", mjs: "text/javascript", html: "text/html", css: "text/css",
   json: "application/json", hocon: "text/plain", ico: "image/x-icon" };
 const files = new Set(["index.html","script.js","calc-core.js","demo-model.mjs","site-actions.js",
-  "styles.css","favicon.ico","agent-manifest.json","agent-mcp.json","links.json","voltagent.hocon","voltagent.network.json"]);
+  "supplier.js","styles.css","favicon.ico","agent-manifest.json","agent-mcp.json","links.json","voltagent.hocon","voltagent.network.json"]);
 createServer(async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");

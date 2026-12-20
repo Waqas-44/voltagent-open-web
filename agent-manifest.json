@@ -1,17 +1,19 @@
 {
   "version": 1,
   "protocol": "open-agentic-web/v1",
-  "note": "Local agents and page-local actions only.",
+  "note": "VoltSupplier read-only quotes after explicit consent.",
   "llm_router": {
     "base_url": "./api/demo/v1",
     "mock": true,
     "byok_router": "https://api.groq.com/openai/v1"
   },
-  "allowed_peers": [],
+  "allowed_peers": [
+    "https://taupe-druid-a8e1ea.netlify.app"
+  ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Local agents and page-local actions only."
+    "note": "VoltSupplier read-only quotes after explicit consent."
   },
   "agent_mcp": {
     "protocol": "open-agentic-web-agent-mcp/v1",

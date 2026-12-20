@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src https://taupe-druid-a8e1ea.netlify.app">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Estimate DC and AC protection ratings, compare catalog parts and build a bill of materials with VoltAgent.">
@@ -149,7 +149,12 @@
           <div id="runSummary" aria-live="polite"></div>
           <ol id="trace" aria-live="polite"></ol>
           <div class="bridge-box">
-            <h3>Cross-Site Agent Bridge Test</h3>
+            <h3>VoltSupplier &middot; External quote</h3>
+            <p>Compare illustrative stock and prices. No orders or reservations.</p>
+            <button id="askSupplier" type="button" class="primary-btn">Request supplier quote</button>
+            <p id="supplierResult" role="status"></p>
+            <button id="useSupplier" type="button" class="secondary-btn" hidden>Apply savings to BOM</button>
+            <h3>Local simulation</h3>
             <p>Simulates an external solar planner site calling VoltAgent.</p>
             <button id="partnerCallBtn" type="button" class="secondary-btn">Simulated external call (local, no network)</button>
           </div>
@@ -177,7 +182,7 @@
         </div>
         <div>
           <h3>2. Requests and demo data</h3>
-          <p>Live mode sends prompts, network instructions, tool definitions and tool results to your provider. The no-key demo uses this site's scripted endpoint when available or runs in the browser. The calculator and simulated peer run locally. Live model additions and swaps require approval. Avoid sensitive data.</p>
+          <p>Live mode sends prompts, network instructions, tool definitions and tool results to your provider. The no-key demo uses this site's scripted endpoint when available or runs in the browser. The calculator and simulated peer run locally. With approval, VoltSupplier receives part IDs and quantities via an external frame. Your live model can see the quote summary. Live model additions and swaps require approval. Avoid sensitive data.</p>
         </div>
         <div>
           <h3>3. No Tracking or Ads</h3>
@@ -193,6 +198,7 @@
 
   <script src="calc-core.js"></script>
   <script src="script.js"></script>
+  <script src="supplier.js"></script>
   <script type="module" src="site-actions.js"></script>
 </body>
 </html>

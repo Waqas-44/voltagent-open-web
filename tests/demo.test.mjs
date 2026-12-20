@@ -7,7 +7,7 @@ const manifest = await read("agent-manifest.json");
 const network = await read(manifest.networks[0].hocon);
 const agent = network.tools.find(a => a.name === manifest.networks[0].front_man);
 const tools = agent.tools.map(name => ({ type: "function", function: { name } }));
-assert.deepEqual(agent.tools, manifest.actions.agentTools.map(n => "website_" + n));
+assert.deepEqual(agent.tools, [...manifest.actions.agentTools.map(n => "website_" + n), manifest.allowed_peers[0] + "/voltsupplier"]);
 function ask(prompt, results = {}, allowed = tools) {
   const messages = [{ role: "system", content: agent.instructions }, { role: "user", content: prompt }];
   for (const [name, value] of Object.entries(results)) {
