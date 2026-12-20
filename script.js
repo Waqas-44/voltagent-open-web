@@ -335,7 +335,7 @@ function renderCatalog() {
       <small>${item.supply === "any" ? "All supplies" : item.supply} \u00b7 ${item.rating} \u00b7 ${money(item.price)}</small>
       <small>Mock supplier: ${item.supplier} \u00b7 Stock: ${item.stock}</small>
       <small class="${isCompatible(item) ? "status-ok" : "rating-muted"}">${tag}</small></div>
-      <button type="button" class="secondary-btn" onclick="addToBom('${item.id}')" ${item.stock ? "" : "disabled"}>+ Add</button></div>`;
+      <button type="button" class="secondary-btn" data-add="${item.id}" ${item.stock ? "" : "disabled"}>+ Add</button></div>`;
   }).join("");
   byId("catalogList").scrollTop = scroll;
 }
@@ -367,7 +367,7 @@ function renderBom() {
       <td><strong>${item.name}</strong><br><small>${item.id} \u00b7 ${item.supplier}</small>
       ${bad ? '<strong class="status-bad">Incompatible</strong>' : ""}</td>
       <td>${item.rating}</td><td>${item.qty}</td><td>${money(item.price * item.qty)}</td>
-      <td><button type="button" aria-label="Remove ${item.id}" onclick="removeBomItem('${item.id}')">\u2715</button></td></tr>`;
+      <td><button type="button" aria-label="Remove ${item.id}" data-remove="${item.id}">\u2715</button></td></tr>`;
   }).join("") || '<tr><td colspan="5">No items in BOM yet.</td></tr>';
   const total = getBomTotal();
   const gap = total - state.budgetUsd;
@@ -390,11 +390,16 @@ function renderBom() {
   el.className = gap > 0 || incompatible.length || missing.length ? "status-bad" : "status-ok";
 }
 
-function appendMessage(role, html) {
+function appendMessage(role, text) {
   const log = document.getElementById("chatLog");
   const div = document.createElement("div");
   div.className = `msg ${role === "user" ? "user" : "agent"}`;
-  div.innerHTML = html;
+  if (role === "agent") {
+    const label = document.createElement("strong");
+    label.textContent = "volt_concierge: ";
+    div.append(label);
+  }
+  div.append(document.createTextNode(text));
   log.appendChild(div);
   log.scrollTop = log.scrollHeight;
 }
@@ -553,7 +558,33 @@ register("website_swap_bom_item", "Replace a requested BOM part and keep its qua
   oldId: partIdSchema, newId: partIdSchema, reason: { type: "string" }
 }, ["oldId", "newId"], a => getAction("website_swap_bom_item")(a.oldId, a.newId, a.reason));
 
-async function executeAction(call, tools) {
+function approveBomChange(name, args, prompt, scripted) {
+  const swap = name === "website_swap_bom_item";
+  const id = swap ? args.newId : args.partId;
+  const part = CATALOG.find(p => p.id === id);
+  const old = swap && state.bom.find(p => p.id === args.oldId);
+  if (!part || (swap && (!old || old.id === id))) return false;
+  const qty = swap ? old.qty : (args.qty ?? 1);
+  if (scripted) {
+    const command = prompt.trim().replace(/^please\s+/i, "").replace(/[.!]$/, "").replace(/\s+/g, " ").toUpperCase();
+    return swap ? ["FOR", "WITH", "TO"].some(word => command === "SWAP " + old.id + " " + word + " " + id)
+      : qty === 1 && command === "ADD " + id;
+  }
+  const remaining = state.bom.filter(p => p.id !== id && p.id !== old?.id);
+  const existing = state.bom.find(p => p.id === id);
+  const line = quote(part, qty + (existing?.qty || 0));
+  if (!line) return false;
+  const proposed = [...remaining, line];
+  const incompatible = proposed.filter(p => !isCompatible(p, proposed)).map(p => p.id);
+  const total = proposed.reduce((sum, p) => sum + p.qty * p.price, 0);
+  const detail = swap ? "Replace " + old.id + " with " + id : "Add " + id;
+  const warning = incompatible.length ? "\nWarning: incompatible parts: " + incompatible.join(", ") : "";
+  return window.confirm("Review a model-proposed BOM change\n\n" + detail + "\nQuantity: " + qty +
+    "\nRating: " + part.rating + "\nNew BOM total: " + money(total) + warning +
+    "\n\nOK applies this change. Cancel keeps the current BOM.");
+}
+
+async function executeAction(call, tools, prompt = "", scripted = false) {
   try {
     const fn = call.function;
     const action = actions.get(fn.name);
@@ -568,6 +599,12 @@ async function executeAction(call, tools) {
       if (s.type === "string" ? typeof value !== "string" : !Number.isFinite(value)) throw Error();
       if ((s.enum && !s.enum.includes(value)) || (s.type === "integer" && !Number.isSafeInteger(value)) ||
           value < s.minimum || value > s.maximum) throw Error();
+    }
+    if (["website_add_to_bom", "website_swap_bom_item"].includes(fn.name) &&
+        !approveBomChange(fn.name, args, prompt, scripted)) {
+      trace("BOM", "Change declined or unavailable. No change applied.");
+      chatText("agent", "BOM change declined or unavailable. No change applied.");
+      return JSON.stringify({ ok: false, error: "Change not approved or unavailable. Do not retry." });
     }
     const result = await action.run(args);
     if (fn.name !== "website_calculate_protection") {
@@ -616,13 +653,13 @@ async function loadAssistant(signal) {
 }
 
 function chatText(role, text) {
-  const span = document.createElement("span");
-  span.textContent = text;
-  appendMessage(role, (role === "agent" ? "<strong>volt_concierge:</strong> " : "") + span.innerHTML);
+  appendMessage(role, text);
 }
 
 const providers = {
   Groq: ["https://api.groq.com/openai/v1/chat/completions", "openai/gpt-oss-120b"],
+  "Otari EU": ["https://eu.api.otari.ai/api/v1/chat/completions", "alibaba/qwen3.8-flash"],
+  OpenRouter: ["https://openrouter.ai/api/v1/chat/completions", "openai/gpt-oss-120b"],
   Otari: ["https://api.otari.ai/api/v1/chat/completions", "alibaba/qwen3.8-flash"],
   OpenAI: ["https://api.openai.com/v1/chat/completions", "gpt-4o-mini"],
   Custom: ["", ""]
@@ -633,6 +670,19 @@ function invalidateRequest() {
   activeRequest?.abort();
 }
 
+// Routing guard only. Providers authenticate credentials.
+function keyProvider(token) {
+  if (/^otk_v1_eu_/i.test(token)) return "Otari EU";
+  if (/^otk_/i.test(token)) return "Otari";
+  if (/^gsk_/i.test(token)) return "Groq";
+  if (/^sk-or-/i.test(token)) return "OpenRouter";
+  if (/^sk-ant-/i.test(token)) return "Anthropic";
+  if (/^sk-/i.test(token)) return "OpenAI";
+  if (/^AIza/.test(token)) return "Google";
+  if (/^hf_/i.test(token)) return "Hugging Face";
+  return "Custom";
+}
+
 function configureProviders() {
   const provider = byId("provider"), url = byId("apiUrl"), key = byId("apiKey");
   const model = byId("modelName"), status = byId("configStatus");
@@ -640,17 +690,31 @@ function configureProviders() {
     for (const field of ["key", "url", "model"]) localStorage.removeItem("voltagent_api_" + field);
     localStorage.removeItem("voltagent_model");
   } catch { /* Browser storage can be disabled. */ }
+  function destination() {
+    let host = "";
+    try {
+      const target = new URL(url.value.trim());
+      if (target.protocol === "https:" && !target.username && !target.password &&
+          !target.search && !target.hash && target.origin !== location.origin) host = target.host;
+    } catch { /* The visitor may still be typing. */ }
+    byId("destination").textContent = host ? "Key destination: " + host : "Enter a trusted HTTPS endpoint.";
+  }
   function forget() {
+    destination();
     invalidateRequest();
     state.config = {};
     key.value = "";
     showMode("Local calculator only");
     status.textContent = "Key cleared. Scripted demo available.";
   }
+  let selectedProvider;
   function selectProvider() {
+    if (selectedProvider === provider.value) return;
+    selectedProvider = provider.value;
     forget();
     [url.value, model.value] = providers[provider.value];
     url.readOnly = provider.value !== "Custom";
+    destination();
     status.textContent = url.readOnly ? "Save a key for live requests or run without one." :
       "Use a trusted HTTPS chat completions URL. Your key goes to that endpoint.";
   }
@@ -678,20 +742,26 @@ function configureProviders() {
       endpoint = new URL(url.value.trim());
       const preset = providers[provider.value][0];
       if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password ||
-          endpoint.hash || endpoint.origin === location.origin ||
+          endpoint.hash || endpoint.search || endpoint.origin === location.origin ||
           (preset && endpoint.href !== preset) || !name || /\s/.test(token) ||
           name.includes(token) || endpoint.href.includes(token)) throw Error();
-      if ((token.startsWith("gsk_") && endpoint.hostname !== "api.groq.com") ||
-          (token.startsWith("otk_") && !["api.otari.ai","eu.api.otari.ai"].includes(endpoint.hostname))) throw Error();
+      if (!/^[!-~]+$/.test(token) || keyProvider(token) !== provider.value) throw Error();
+      if (!preset && Object.values(providers).some(([route]) =>
+        route && new URL(route).origin === endpoint.origin)) throw Error();
+      if (!preset && !window.confirm("Trust this custom provider?\n\n" + endpoint.origin +
+          "\n\nThis host will receive your key, prompts and tool results. Only approve a key issued for this service.")) {
+        return forget();
+      }
     } catch {
       forget();
-      status.textContent = "Check the HTTPS endpoint, model and provider key. Key cleared.";
+      status.textContent = "Check the provider, region, HTTPS endpoint and key type. Key cleared.";
       return;
     }
     invalidateRequest();
     state.config = { apiUrl: endpoint.href, apiKey: token, model: name, provider: provider.value };
     key.value = "";
     url.value = endpoint.href;
+    destination();
     status.textContent = "Live requests enabled for " + endpoint.host + " in this tab.";
   };
   selectProvider();
@@ -768,7 +838,7 @@ async function handleUserPrompt(raw) {
   if (byId("apiKey").value || (apiKey && model !== byId("modelName").value.trim())) {
     return chatText("agent", "Save your settings or clear the key before running.");
   }
-  if (/(?:gsk_|otk_|sk-)[A-Za-z0-9_-]{10,}/.test(prompt) || (apiKey && prompt.includes(apiKey))) return chatText("agent", "Remove the API key from the prompt.");
+  if (/(?:gsk_|otk_|sk-|hf_|AIza)[A-Za-z0-9_-]{10,}/.test(prompt) || (apiKey && prompt.includes(apiKey))) return chatText("agent", "Remove the API key from the prompt.");
   runNumber++;
   chatText("user", prompt);
 
@@ -825,7 +895,7 @@ async function handleUserPrompt(raw) {
       }
       messages.push({ role: "assistant", content: msg.content || null, tool_calls: calls });
       for (const call of calls) {
-        const content = await inCurrentRun(() => executeAction(call, tools));
+        const content = await inCurrentRun(() => executeAction(call, tools, prompt, !apiKey));
         if (apiKey && content.includes(apiKey)) throw Error();
         if (requestRun !== calculationVersion) return;
         const name = call.function.name;
@@ -851,6 +921,10 @@ async function handleUserPrompt(raw) {
     if (/\b(?:add|swap|summary|catalog|search)\b/i.test(prompt)) {
       return chatText("agent", "BOM preserved. Clear the key to try the scripted assistant.");
     }
+    if (apiKey) {
+      chatText("agent", "Calculation available. Use Load sample BOM to replace the current BOM.");
+      return;
+    }
     runNegotiatedWorkflow(prompt, state.calc);
   } finally {
     activeRequest = null;
@@ -861,6 +935,14 @@ async function handleUserPrompt(raw) {
 
 document.addEventListener("DOMContentLoaded", () => {
   configureProviders();
+  byId("catalogList").addEventListener("click", event => {
+    const button = event.target.closest("button[data-add]");
+    if (button && !button.disabled) addToBom(button.dataset.add);
+  });
+  byId("bomBody").addEventListener("click", event => {
+    const button = event.target.closest("button[data-remove]");
+    if (button) removeBomItem(button.dataset.remove);
+  });
   for (const button of document.querySelectorAll("[data-demo]")) {
     button.onclick = () => runScenario(button.dataset.demo);
   }

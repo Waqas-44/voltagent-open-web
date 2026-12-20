@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Estimate DC and AC protection ratings, compare catalog parts and build a bill of materials with VoltAgent.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='85' font-size='85'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
@@ -17,7 +19,7 @@
     <div class="api-bar">
       <label for="provider">Provider</label>
       <select id="provider">
-        <option>Groq</option><option>Otari</option><option>OpenAI</option>
+        <option>Groq</option><option>Otari</option><option>Otari EU</option><option>OpenRouter</option><option>OpenAI</option>
         <option value="Custom">Custom OpenAI-compatible</option>
       </select>
       <label for="apiUrl">Endpoint:</label>
@@ -29,7 +31,7 @@
       <button id="saveConfigBtn" class="primary-btn" type="button">Save</button>
       <button type="button" class="secondary-btn" id="clearKey">Clear Key</button>
     </div>
-    <small class="key-note"><span id="configStatus" role="status">No key needed for the scripted demo.</span> Keys stay in this tab until cleared or reloaded. <a href="#privacy-policy" class="policy-link">Privacy Policy</a></small>
+    <small class="key-note"><strong id="destination" aria-live="polite"></strong> &middot; <span id="configStatus" role="status">No key needed for the scripted demo.</span> Keys stay in this tab until cleared or reloaded. <a href="#privacy-policy" class="policy-link">Privacy Policy</a></small>
   </header>
 
   <main class="grid-layout">
@@ -171,11 +173,11 @@
       <div class="policy-grid">
         <div>
           <h3>1. API keys</h3>
-          <p>Save applies settings in memory for this tab. Reloading, clearing the key or changing the provider or endpoint removes it. Choose only trusted HTTPS endpoints. Keys go directly to the selected provider.</p>
+          <p>Save applies settings in memory for this tab. Reloading, clearing the key or changing the provider or endpoint removes it. Check the destination before saving. Confirm custom endpoints only for keys issued by that service. Keys go directly to the selected provider.</p>
         </div>
         <div>
           <h3>2. Requests and demo data</h3>
-          <p>Live mode sends prompts, network instructions, tool definitions and tool results to your provider. The no-key demo uses this site's scripted endpoint when available or runs in the browser. The calculator and simulated peer run locally. Avoid sensitive data.</p>
+          <p>Live mode sends prompts, network instructions, tool definitions and tool results to your provider. The no-key demo uses this site's scripted endpoint when available or runs in the browser. The calculator and simulated peer run locally. Live model additions and swaps require approval. Avoid sensitive data.</p>
         </div>
         <div>
           <h3>3. No Tracking or Ads</h3>
