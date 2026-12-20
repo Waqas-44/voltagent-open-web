@@ -80,3 +80,16 @@ Verify that the public URL serves `/agent-manifest.json` as JSON. Run the same s
 ## Attribution
 
 The bundled browser runtime comes from the Cognizant Agentic Web project and includes nsdeploy code. See the [runtime provenance](runtime/README.md) and [Apache 2.0 license](runtime/LICENSE.txt). That license covers the identified runtime components. Third-party model services have their own terms.
+
+## External quote walkthrough
+
+Load the sample BOM, then select **Request supplier quote** or enter "supplier quote".
+Decline to keep everything local. Accept to contact https://taupe-druid-a8e1ea.netlify.app
+and request exact IDs and quantities through its read-only action bridge. The
+supplier receives normal browser connection metadata. No prompt, model key or
+private context is included in the quote payload. In live chat, the model can read
+the quote summary. A live model can request this action but cannot approve it.
+The button and chat use a fixed dispatch to the supplier agent's sole published
+read action. No second model is required. Prices and inventory are synthetic.
+Apply savings separately within five minutes. Stock is never reserved.
+The simulated external call is a separate local demonstration.

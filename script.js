@@ -349,6 +349,7 @@ function incompleteBudget(items) {
 }
 
 function renderBom() {
+  if (typeof clearSupplierQuote === "function") clearSupplierQuote();
   byId("correctedBadge").hidden = true;
   byId("verdict").textContent = "";
   refreshMargin();
@@ -646,7 +647,7 @@ async function loadAssistant(signal) {
   const replacements = network.commondefs.replacement_strings;
   const instructions = agent.instructions.replace(/\{(\w+)\}/g, (token, key) =>
     Object.hasOwn(replacements, key) ? replacements[key] : token).trim();
-  const tools = agent.tools.filter(name => actions.has(name)).map(name => actions.get(name).definition);
+  const tools = agent.tools.map(name => name === supplierOrigin + "/voltsupplier" ? "voltsupplier" : name).filter(name => actions.has(name)).map(name => actions.get(name).definition);
   if (!instructions || !tools.length) throw Error();
   assistantConfig = { instructions, tools, demoUrl };
   return assistantConfig;
@@ -829,6 +830,11 @@ async function handleUserPrompt(raw) {
   const prompt = raw.trim();
   const send = byId("sendBtn");
   if (!prompt || send.disabled) return;
+  if (/^(?:request )?(?:volt)?supplier quote[.!]?$/i.test(prompt)) {
+    chatText("user", prompt);
+    chatText("agent", (await requestSupplier()).message);
+    return;
+  }
   const { apiKey, apiUrl, model } = state.config;
   if (apiKey && (byId("provider").value !== state.config.provider ||
       byId("apiUrl").value.trim() !== apiUrl)) {
